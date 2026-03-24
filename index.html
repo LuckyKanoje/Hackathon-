@@ -1,0 +1,86 @@
+import { useEffect, useState } from "react";
+import api from "../api/axios";
+import { Drive, EligibilityResult } from "../types";
+
+interface EligibleDriveItem {
+  drive: Drive;
+  eligibility: EligibilityResult;
+}
+
+const EligibleDrivesPage = () => {
+  const [items, setItems] = useState<EligibleDriveItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchEligibleDrives = async () => {
+      try {
+        const res = await api.get("/drives/eligible");
+        setItems(res.data);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchEligibleDrives();
+  }, []);
+
+  const handleApply = async (driveId: string) => {
+    try {
+      await api.post("/applications", { driveId });
+      alert("Applied successfully");
+    } catch (error: any) {
+      alert(error?.response?.data?.message || "Application failed");
+    }
+  };
+
+  if (loading) return <div>Loading drives...</div>;
+
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-bold mb-6">Placement Drives</h1>
+
+      <div className="grid gap-4">
+        {items.map(({ drive, eligibility }) => (
+          <div key={drive._id} className="border rounded-xl p-4 shadow-sm">
+            <h2 className="text-xl font-semibold">
+              {drive.companyId.companyName} - {drive.role}
+            </h2>
+            <p>{drive.location}</p>
+            <p>Package: {drive.packageOffered}</p>
+            <p>Deadline: {new Date(drive.applicationDeadline).toLocaleDateString()}</p>
+
+            <div className="mt-3">
+              {eligibility.eligible ? (
+                <span className="text-green-600 font-medium">Eligible</span>
+              ) : eligibility.partiallyMatched ? (
+                <span className="text-yellow-600 font-medium">Partially Matched</span>
+              ) : (
+                <span className="text-red-600 font-medium">Not Eligible</span>
+              )}
+            </div>
+
+            {eligibility.reasons.length > 0 && (
+              <ul className="mt-2 text-sm text-gray-600 list-disc ml-5">
+                {eligibility.reasons.map((reason, index) => (
+                  <li key={index}>{reason}</li>
+                ))}
+              </ul>
+            )}
+
+            <button
+              onClick={() => handleApply(drive._id)}
+              disabled={!eligibility.eligible}
+              className="mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white disabled:bg-gray-400"
+            >
+              Apply Now
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default EligibleDrivesPage;
